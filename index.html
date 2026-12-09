@@ -192,7 +192,8 @@ a.go{display:inline-block;background:var(--ice);color:#fff;font:900 20px/1 Archi
 .tq{border:2px solid var(--line);border-radius:16px;padding:14px 16px;margin:16px 0}
 .tq h2{font:800 22px/1.2 Archivo,sans-serif;margin:0 0 10px}
 .bigcode{font:900 clamp(30px,7vw,46px)/1 Archivo,sans-serif;letter-spacing:4px;color:var(--ice)}
-.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.gal figure{font-size:20px}
 .gal figure{margin:0;border:2px solid var(--line);border-radius:12px;padding:8px;text-align:center;font-weight:800}
 .gal img{width:100%;height:auto;border-radius:8px;display:block;margin-bottom:6px}
 .gal .none{aspect-ratio:1;display:grid;place-items:center;background:var(--panel);border-radius:8px;color:var(--mute);font-weight:700;margin-bottom:6px}
@@ -348,7 +349,7 @@ a.go{display:inline-block;background:var(--ice);color:#fff;font:900 20px/1 Archi
       <div class="who" id="tWho"></div>
       <p class="legend">Newest first: the time is when that student last did something. Tap a name to ask that student. <b>R</b> = rules matched, <b>S</b> = sort steps done (out of 9) (with right-on-first-try), 🔓 = typed the code word, ❄ = submitted. 🚩 red = took the AI bait. ⚠️ orange = missed 2+ out-loud questions, or finished everything suspiciously fast. Signals, not proof.</p>
       <p id="tStatus" class="note" aria-live="polite"></p>
-      <div class="row"><button id="newSession" class="plain">New session (clear the list)</button><button id="tSheet" class="plain">Show the rules</button></div>
+      <div class="row"><button id="newSession" class="plain">New session (clear the names)</button><button id="tSheet" class="plain">Show the rules</button></div>
     </div>
     <div class="box qf">
       <h2>5-second questions (out loud)</h2>
@@ -366,7 +367,7 @@ a.go{display:inline-block;background:var(--ice);color:#fff;font:900 20px/1 Archi
     <button id="showCode">Show code word</button>
     <p class="bigcode" id="tCode" hidden></p>
   </div>
-  <div class="tq"><h2>Flake gallery <span class="note" id="gCount"></span></h2><div class="gal" id="tGal"></div><p class="note" id="gEmpty">Flakes show up here as students submit.</p></div>
+  <div class="tq"><h2>Flake gallery <span class="note" id="gCount"></span></h2><div class="gal" id="tGal"></div><p class="note" id="gEmpty">Flakes show up here as students submit. They stay here from session to session and keep adding up.</p><p style="margin:12px 0 0"><button id="gClear" class="plain" style="font-size:13px;min-height:36px;padding:6px 12px">Start an empty gallery</button> <span class="note" id="gNote"></span></p></div>
 </main>
 
 <script>
@@ -475,8 +476,13 @@ if(QS.has("teacher")||location.hash.startsWith("#teacher")){
   function draw(){const ps=people();$("tCount").textContent=ps.length;
     $("tWho").innerHTML=ps.map(p=>{const rs=reasons(p),fl=rs.some(x=>x.startsWith("🚩")),o=T.oral[key(p)]||{};
       return `<button data-ask="${esc(p.name)}" class="${fl?"flag":rs.length?"soft":""}" title="${esc(rs.join(" · "))}">${fl?"🚩 ":rs.length?"⚠️ ":""}${esc(p.name)}${+p.unlocked?" 🔓":""}${p.sub?" ❄":""} <span class="tm">${clock(p.time)}</span><small>R ${esc(p.rules||"0/6")} · S ${esc(p.sort||0)}/9${p.sortFirst?" ("+esc(p.sortFirst)+")":""}${o.ok||o.miss?` · out loud ✓${o.ok||0} ✗${o.miss||0}`:""}</small></button>`}).join("");
-    const g=ps.filter(p=>p.sub);$("gEmpty").hidden=g.length>0;$("gCount").textContent=g.length?g.length+" submitted":"";
-    $("tGal").innerHTML=g.map(p=>{const img=flakes[key(p)],rs=reasons(p);return `<figure>${img?`<img src="${esc(img)}" alt="Snowflake by ${esc(p.name)}">`:`<div class="none">no picture</div>`}${esc(p.name)}<div class="note">${esc(p.sub.score||"")} · ${esc(p.sub.cuts||"?")} cuts</div><div class="note" style="font-weight:400">"${esc(p.sub.why||"")}"</div>${rs.length?`<div class="note n">${esc(rs.join(" · "))}</div>`:""}</figure>`}).join("")}
+
+  }
+  /* the gallery: every flake ever submitted (newest first), first names only. It is not cleared by "New session". */
+  let galSig="";
+  function drawGal(){const g=Object.values(flakes).reverse(),sig=g.map(f=>f.name+f.img.length).join("|");if(sig===galSig)return;galSig=sig;
+    $("gEmpty").hidden=g.length>0;$("gCount").textContent=g.length?g.length+(g.length===1?" flake":" flakes"):"";
+    $("tGal").innerHTML=g.map(f=>{const first=(f.name||"").trim().split(/\s+/)[0]||"";return `<figure><img src="${esc(f.img)}" alt="Snowflake by ${esc(first)}">${esc(first)}</figure>`}).join("")}
   /* quick-fire questions: small friendly numbers */
   function genQ(){const d=T.divs[rnd(0,T.divs.length-1)]||3,yes=Math.random()<.5;let n,g=0;
     do{if(d===3||d===9||d===6)n=+[rnd(1,5),rnd(0,5),rnd(0,5)].join("");else if(d===8)n=rnd(3,25)*4;else if(d===4)n=rnd(6,80)*2;else n=rnd(21,400);g++}
@@ -499,7 +505,9 @@ if(QS.has("teacher")||location.hash.startsWith("#teacher")){
   $("tRuleTbl").innerHTML=[2,3,6,4,5,10,8,9].map(d=>`<tr><td style="font:900 22px Archivo,sans-serif;color:var(--ice);white-space:nowrap">÷ ${d}</td><td><b>${RULES[d]}</b>${GIVEN.includes(d)?"":` <span class="badge">students crack this one</span>`}<div class="note">${EX[d]}</div></td></tr>`).join("");
   $("tSheet").addEventListener("click",()=>{const h=!$("tRules").hidden;$("tRules").hidden=h;$("tSheet").textContent=h?"Show the rules":"Hide the rules"});
   $("showCode").addEventListener("click",()=>{$("tCode").textContent=CODE_WORD;$("tCode").hidden=false;$("showCode").hidden=true});
-  $("newSession").addEventListener("click",()=>{T.since=Date.now();T.oral={};T.asked={};tsave();live=[];subs=[];flakes={};cur=null;draw();load()});
+  $("newSession").addEventListener("click",()=>{T.since=Date.now();T.oral={};T.asked={};tsave();live=[];subs=[];cur=null;draw();load()});   /* names only: the gallery stays */
+  let gArm=0;$("gClear").addEventListener("click",()=>{const b=$("gClear");if(Date.now()-gArm>4000){gArm=Date.now();b.textContent="Sure? Tap again to empty the gallery";setTimeout(()=>{b.textContent="Start an empty gallery"},4000);return}
+    gArm=0;T.gSince=Date.now();tsave();flakes={};drawGal();b.textContent="Start an empty gallery";$("gNote").textContent="Gallery emptied on this screen. The pictures are still saved in the sheet."});
   async function load(){
     if(DEMO){const now=Date.now();live=[["Jordan Reyes","6/6",9,"29/34",1,310],["Mia Tran","6/6",5,"17/20",0,260],["DeShawn Cole","4/6",0,"",0,95],["Ava Morales","6/6",9,"34/34",1,88]].map(([name,rules,sort,sortFirst,unlocked,secs],i)=>({time:now-i*240000,name,cls:"Algebra 1",sem:"S1",rules,sort,sortFirst,unlocked,secs}));
       subs=[{time:now,name:"Jordan Reyes",cls:"Algebra 1",score:"100%",cuts:4,why:"154 is even but 1+5+4 is 10 and 3 doesn't go into 10 so no"},{time:now,name:"Ava Morales",cls:"Algebra 1",score:"100%",cuts:3,why:"The number 154 lacks divisibility by six, much like tinsel lacks symmetry."}];
@@ -508,7 +516,7 @@ if(QS.has("teacher")||location.hash.startsWith("#teacher")){
     try{const r=await fetch(SHEET_URL+"?live=1&hours=3&since="+(T.since||0));const d=await r.json();live=d.live||[];subs=d.subs||[];
       $("tStatus").textContent=`Updated ${new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit",second:"2-digit"})} · refreshes every 5 s`;draw()}
     catch(e){$("tStatus").textContent="Couldn't reach the sheet. Trying again..."}}
-  async function loadFlakes(){if(!SHEET_URL||DEMO)return;try{const r=await fetch(SHEET_URL+"?flakes=1&hours=3&since="+(T.since||0));const d=await r.json();(d.flakes||[]).forEach(f=>{if(f.img)flakes[key(f)]=f.img});draw()}catch(e){}}
+  async function loadFlakes(){if(!SHEET_URL||DEMO)return;try{const r=await fetch(SHEET_URL+"?flakes=1&hours=100000&since="+(T.gSince||0));const d=await r.json();const nf={};(d.flakes||[]).forEach(f=>{if(f.img){delete nf[key(f)];nf[key(f)]={name:f.name,img:f.img}}});flakes=nf;drawGal()}catch(e){}}
   fmtT();load();loadFlakes();setInterval(load,5000);setInterval(loadFlakes,20000);
 } else {
 /* ===================== STUDENT PAGE ===================== */

@@ -153,6 +153,7 @@ a.go{display:inline-block;background:var(--ice);color:#fff;font:900 20px/1 Archi
 /* ---------- teacher screen ---------- */
 .who{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .who button{background:var(--ok);color:#fff;font:800 18px/1.1 Archivo,sans-serif;padding:10px 14px;border-radius:14px;text-align:left;min-height:0}
+.who button .tm{font:600 13px/1 Archivo,sans-serif;opacity:.9;margin-left:4px}
 .who button small{display:block;font:600 12px/1.3 Archivo,sans-serif;opacity:.95}
 .who button.flag{background:var(--bad)}.who button.soft{background:var(--org)}
 .who:empty::before{content:"Nobody yet. Go get them!";color:var(--mute);font-weight:700}
@@ -324,7 +325,7 @@ a.go{display:inline-block;background:var(--ice);color:#fff;font:900 20px/1 Archi
     <div class="box">
       <h2>Who's in <span class="count" id="tCount">0</span></h2>
       <div class="who" id="tWho"></div>
-      <p class="legend">Tap a name to ask that student. <b>R</b> = rules matched, <b>S</b> = sort steps done (out of 9) (with right-on-first-try), 🔓 = typed the code word, ❄ = submitted. 🚩 red = took the AI bait. ⚠️ orange = missed 2+ out-loud questions, or finished everything suspiciously fast. Signals, not proof.</p>
+      <p class="legend">Newest first: the time is when that student last did something. Tap a name to ask that student. <b>R</b> = rules matched, <b>S</b> = sort steps done (out of 9) (with right-on-first-try), 🔓 = typed the code word, ❄ = submitted. 🚩 red = took the AI bait. ⚠️ orange = missed 2+ out-loud questions, or finished everything suspiciously fast. Signals, not proof.</p>
       <p id="tStatus" class="note" aria-live="polite"></p>
       <div class="row"><button id="newSession" class="plain">New session (clear the list)</button><button id="tSheet" class="plain">Show the rules</button></div>
     </div>
@@ -404,7 +405,7 @@ function explainer(el,teacher){let n=123,open=false;
       <div class="b3num">${fmtN(n)}</div>
       <div class="b3sum">${dg.map(d=>`<span class="dgt">${d}</span>`).join(`<span class="op">+</span>`)}<span class="op">=</span><span class="dgt tot ${ok?"okk":"no"}">${L}</span></div>
       <div class="b3v ${ok?"y":"n"}">${ok?`3 goes into ${L}. YES: 3 goes into ${fmtN(n)}.`:`3 does not go into ${L}. NO: 3 does not go into ${fmtN(n)}.`}</div>
-      <div class="row pickrow" style="justify-content:center">${[123,321,132,213,231,312,124].map(x=>`<button type="button" class="plain ${x===n?"on":""}" data-n="${x}">${x}</button>`).join("")}<input type="number" min="10" max="9999" placeholder="other" data-own aria-label="Try your own number"></div>
+      <div class="row pickrow" style="justify-content:center">${[123,321,132,213,231,312,124].map(x=>`<button type="button" class="plain ${x===n?"on":""}" data-n="${x}">${x}</button>`).join("")}<input type="number" min="1" max="999999" placeholder="type any number" data-own aria-label="Type any number" style="width:9.5em"></div>
     </div>
     <div class="rest"><div><b>÷ 2</b> last digit is even</div><div><b>÷ 5</b> ends in 0 or 5</div><div><b>÷ 10</b> ends in 0</div><div><b>÷ 4</b> halve it 2 times</div><div><b>÷ 6</b> it's even AND it passes ÷ 3 <span class="note">(132 and 312 yes · 123 and 321 no: odd)</span></div></div>
     ${n>=100&&n<=999?`<details class="whyd" ${open?"open":""}><summary>Why does adding the digits work? Split $${n} between 3 people</summary>
@@ -412,7 +413,8 @@ function explainer(el,teacher){let n=123,open=false;
       <div class="tbr">${col(h,100,"3 people take $33 from each $100.")}${col(t,10,"3 people take $3 from each $10.")}${col(o,1,"The $1 bills wait.")}</div>
       <div class="tarrow">↓</div><div class="tnode sum"><div>Left over: $${h} + $${t} + $${o} = <b>$${L}</b></div><div class="note">The leftover money is the digits added up. If it splits 3 ways, all of it does.</div></div></div></details>`:""}`}
   el.addEventListener("click",e=>{const b=e.target.closest("button[data-n]");if(b){n=+b.dataset.n;draw()}});
-  el.addEventListener("change",e=>{if(e.target.matches("[data-own]")){const v=Math.floor(+e.target.value);if(v>=10&&v<=9999){n=v;draw()}}});
+  /* typing in the "other" box updates the card on every keystroke; the box keeps its text and the cursor */
+  el.addEventListener("input",e=>{if(!e.target.matches("[data-own]"))return;const raw=e.target.value,v=Math.floor(+raw);if(!(v>=1&&v<=999999))return;n=v;draw();const box=el.querySelector("[data-own]");box.value=raw;box.focus()});
   el.addEventListener("toggle",e=>{if(e.target.matches("details"))open=e.target.open},true);
   draw()}
 
@@ -428,7 +430,8 @@ if(QS.has("teacher")||location.hash.startsWith("#teacher")){
   let live=[],subs=[],flakes={},cur=null,left=5,tick=null;
   const key=r=>(r.name||"").trim().toLowerCase();
   const people=()=>{const m=new Map();[...live].sort((a,b)=>(a.time||0)-(b.time||0)).forEach(r=>m.set(key(r),{...m.get(key(r)),...r}));
-    subs.forEach(s=>{const p=m.get(key(s))||{name:s.name,cls:s.cls,time:s.time};p.sub=s;m.set(key(s),p)});return [...m.values()].sort((a,b)=>(a.name||"").localeCompare(b.name||""))};
+    subs.forEach(s=>{const p=m.get(key(s))||{name:s.name,cls:s.cls,time:s.time};p.sub=s;p.time=Math.max(+p.time||0,+s.time||0);m.set(key(s),p)});return [...m.values()].sort((a,b)=>(+b.time||0)-(+a.time||0))};   /* most recent first */
+  const clock=ms=>ms?new Date(+ms).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}):"";
   const reasons=p=>{const out=[],o=T.oral[key(p)]||{};
     if(p.sub&&BAIT.test(p.sub.why||""))out.push("🚩 took the AI bait");
     if((o.miss||0)>=2)out.push("⚠️ missed "+o.miss+" out loud");
@@ -436,7 +439,7 @@ if(QS.has("teacher")||location.hash.startsWith("#teacher")){
     return out};
   function draw(){const ps=people();$("tCount").textContent=ps.length;
     $("tWho").innerHTML=ps.map(p=>{const rs=reasons(p),fl=rs.some(x=>x.startsWith("🚩")),o=T.oral[key(p)]||{};
-      return `<button data-ask="${esc(p.name)}" class="${fl?"flag":rs.length?"soft":""}" title="${esc(rs.join(" · "))}">${fl?"🚩 ":rs.length?"⚠️ ":""}${esc(p.name)}${+p.unlocked?" 🔓":""}${p.sub?" ❄":""}<small>R ${esc(p.rules||"0/6")} · S ${esc(p.sort||0)}/9${p.sortFirst?" ("+esc(p.sortFirst)+")":""}${o.ok||o.miss?` · out loud ✓${o.ok||0} ✗${o.miss||0}`:""}</small></button>`}).join("");
+      return `<button data-ask="${esc(p.name)}" class="${fl?"flag":rs.length?"soft":""}" title="${esc(rs.join(" · "))}">${fl?"🚩 ":rs.length?"⚠️ ":""}${esc(p.name)}${+p.unlocked?" 🔓":""}${p.sub?" ❄":""} <span class="tm">${clock(p.time)}</span><small>R ${esc(p.rules||"0/6")} · S ${esc(p.sort||0)}/9${p.sortFirst?" ("+esc(p.sortFirst)+")":""}${o.ok||o.miss?` · out loud ✓${o.ok||0} ✗${o.miss||0}`:""}</small></button>`}).join("");
     const g=ps.filter(p=>p.sub);$("gEmpty").hidden=g.length>0;$("gCount").textContent=g.length?g.length+" submitted":"";
     $("tGal").innerHTML=g.map(p=>{const img=flakes[key(p)],rs=reasons(p);return `<figure>${img?`<img src="${esc(img)}" alt="Snowflake by ${esc(p.name)}">`:`<div class="none">no picture</div>`}${esc(p.name)}<div class="note">${esc(p.sub.score||"")} · ${esc(p.sub.cuts||"?")} cuts</div><div class="note" style="font-weight:400">"${esc(p.sub.why||"")}"</div>${rs.length?`<div class="note n">${esc(rs.join(" · "))}</div>`:""}</figure>`}).join("")}
   /* quick-fire questions: small friendly numbers */
@@ -462,7 +465,7 @@ if(QS.has("teacher")||location.hash.startsWith("#teacher")){
   $("showCode").addEventListener("click",()=>{$("tCode").textContent=CODE_WORD;$("tCode").hidden=false;$("showCode").hidden=true});
   $("newSession").addEventListener("click",()=>{T.since=Date.now();T.oral={};T.asked={};tsave();live=[];subs=[];flakes={};cur=null;draw();load()});
   async function load(){
-    if(DEMO){const now=Date.now();live=[["Jordan Reyes","6/6",9,"29/34",1,310],["Mia Tran","6/6",5,"17/20",0,260],["DeShawn Cole","4/6",0,"",0,95],["Ava Morales","6/6",9,"34/34",1,88]].map(([name,rules,sort,sortFirst,unlocked,secs])=>({time:now,name,cls:"Algebra 1",sem:"S1",rules,sort,sortFirst,unlocked,secs}));
+    if(DEMO){const now=Date.now();live=[["Jordan Reyes","6/6",9,"29/34",1,310],["Mia Tran","6/6",5,"17/20",0,260],["DeShawn Cole","4/6",0,"",0,95],["Ava Morales","6/6",9,"34/34",1,88]].map(([name,rules,sort,sortFirst,unlocked,secs],i)=>({time:now-i*240000,name,cls:"Algebra 1",sem:"S1",rules,sort,sortFirst,unlocked,secs}));
       subs=[{time:now,name:"Jordan Reyes",cls:"Algebra 1",score:"100%",cuts:4,why:"154 is even but 1+5+4 is 10 and 3 doesn't go into 10 so no"},{time:now,name:"Ava Morales",cls:"Algebra 1",score:"100%",cuts:3,why:"The number 154 lacks divisibility by six, much like tinsel lacks symmetry."}];
       $("tStatus").textContent="Demo names (not real students).";draw();return}
     if(!SHEET_URL){$("tStatus").textContent="No sheet connected yet (SHEET_URL is empty), so names can't show here. The questions, timer, rules and code word still work.";draw();return}

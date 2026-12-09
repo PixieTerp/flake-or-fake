@@ -160,7 +160,8 @@ a.go{display:inline-block;background:var(--ice);color:#fff;font:900 20px/1 Archi
 .legend{font-size:14px;color:var(--mute);margin:4px 0 0}
 .count{font:900 clamp(34px,6vw,54px)/1 Archivo,sans-serif;color:var(--ok)}
 .qf{text-align:center}
-.qfname{font:800 clamp(20px,3.4vw,30px)/1.1 Archivo,sans-serif;color:var(--ice);min-height:1.2em}
+.qfname{font:900 clamp(22px,3vw,30px)/1.1 Archivo,sans-serif;color:var(--mute);min-height:1.2em;margin:6px 0;text-wrap:balance}
+.qfname.called{font-size:clamp(40px,6.5vw,84px);line-height:1.05;color:#fff;background:var(--org);border-radius:16px;padding:.15em .4em;display:inline-block}
 .qfq{font:900 clamp(30px,5.6vw,58px)/1.08 Archivo,sans-serif;margin:6px 0;text-wrap:balance}
 .timer{font:900 clamp(60px,11vw,104px)/1 Archivo,sans-serif;color:var(--org);font-variant-numeric:tabular-nums}
 .timer.over{color:var(--bad)}
@@ -450,7 +451,8 @@ if(QS.has("teacher")||location.hash.startsWith("#teacher")){
   function ask(name){clearInterval(tick);const ps=people();
     if(!name&&ps.length){T.asked=T.asked||{};const mn=Math.min(...ps.map(p=>T.asked[key(p)]||0)),pool=ps.filter(p=>(T.asked[key(p)]||0)===mn&&(!cur||ps.length<2||p.name!==cur.name));name=(pool[rnd(0,pool.length-1)]||ps[0]).name}
     cur={...genQ(),name:name||""};if(name){T.asked=T.asked||{};T.asked[name.trim().toLowerCase()]=(T.asked[name.trim().toLowerCase()]||0)+1;tsave()}
-    $("qName").textContent=name?name+",":"Anyone:";$("qText").textContent=`Can I divide ${fmtN(cur.n)} by ${cur.d}?`;$("qAns").textContent="";
+    {const parts=(name||"").trim().split(/\s+/).filter(Boolean),first=parts[0]||"Anyone";
+      $("qName").textContent=parts.length>1?first+" "+parts[parts.length-1][0].toUpperCase()+".":first;$("qName").classList.add("called")}   /* first name + first letter of last name */$("qText").textContent=`Can I divide ${fmtN(cur.n)} by ${cur.d}?`;$("qAns").textContent="";
     ["qGood","qMiss","qShow"].forEach(i=>$(i).disabled=false);left=5;fmtT();
     tick=setInterval(()=>{left--;fmtT();if(left<=0)clearInterval(tick)},1000)}
   function reveal(){if(!cur)return;clearInterval(tick);const yes=cur.n%cur.d===0;$("qAns").innerHTML=`<span class="${yes?"y":"n"}">${yes?"YES":"NO"}</span>: ${esc(why(cur.n,cur.d))}`;["qGood","qMiss","qShow"].forEach(i=>$(i).disabled=true)}
